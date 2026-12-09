@@ -1,0 +1,18 @@
+from pydantic import BaseModel, EmailStr
+from typing import Optional
+
+class UsuarioSchema(BaseModel):
+    nome: str
+    email: str
+    senha: str
+    ativo: Optional[bool] = True
+    admin: Optional[bool] = False
+
+    class Config:
+        from_attributes = True
+        
+class PedidoSchema(BaseModel):
+    usuario_id: int
+    
+    class Config:
+            from_attributes = True

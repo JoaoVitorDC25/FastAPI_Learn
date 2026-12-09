@@ -1,7 +1,10 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from models import Usuario, db
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import Session
 from dependencies import pegar_sessao
+from main import bcrypt_context
+from schemas import UsuarioSchema
+
 
 auth_router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -17,21 +20,22 @@ async def home():
             }
     
 @auth_router.post("/criar_conta")
-async def criar_conta(email: str, senha: str, nome: str, session = Depends(pegar_sessao)):
+async def criar_conta(usuario_schema: UsuarioSchema, session: Session = Depends(pegar_sessao)):
     """
     Essa é a rota de criação de conta do sistema
     """
 
-    usuario = session.query(Usuario).filter(Usuario.email == email).first()
+    usuario = session.query(Usuario).filter(Usuario.email == usuario_schema.email).first()
     if usuario:
         # já existe um usuario com esse email
-        return {
-            "message": "Já existe um usuário com esse email!"
-        }
+        raise HTTPException(status_code=400, detail="Já existe um usuário com esse email")
     else:
-        novo_usuario = Usuario(nome, email, senha, ativo=True, admin=False)
+        senha_criptografada = bcrypt_context.hash(usuario_schema.senha)
+        novo_usuario = Usuario(nome=usuario_schema.nome, email=usuario_schema.email, senha=senha_criptografada, ativo=usuario_schema.ativo, admin=usuario_schema.admin)
         session.add(novo_usuario)
         session.commit()
         return {
-            "message": "Usuário cadastrado com sucesso!"
+            "message": f"Usuário cadastrado com sucesso! {novo_usuario.nome} / {novo_usuario.email}",
         }
+        
+@auth_router.post("/login")
